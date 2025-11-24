@@ -1,0 +1,93 @@
+---
+title: "Аналіз авіаперевезень"
+output: html_notebook
+---
+
+```{r setup}
+# БЛОК 0: Налаштування
+# Вказуємо шлях до нашої папки на диску C
+lib_path <- "C:/R_Project/Libraries"
+.libPaths(lib_path)
+
+# Підключаємо бібліотеки (вони вже мають бути встановлені через консоль)
+library(dplyr)
+library(ggplot2)
+library(nycflights13)
+library(readxl)
+library(openxlsx)
+```
+
+# 1. Підготовка даних
+
+```{r generate_data}
+# БЛОК 1: Створення файлу
+.libPaths("C:/R_Project/Libraries")
+library(dplyr)
+library(nycflights13) 
+library(openxlsx)
+
+# УВАГА: Правильна назва таблиці в R - "planes"
+raw_data <- nycflights13::flights %>% 
+  inner_join(nycflights13::planes, by = "tailnum") %>% 
+  slice(1:500)
+
+# Записуємо в Excel
+wb_sim <- createWorkbook()
+addWorksheet(wb_sim, "DataSheet")
+writeData(wb_sim, "DataSheet", raw_data)
+saveWorkbook(wb_sim, "input_flights.xlsx", overwrite = TRUE)
+
+print("Файл input_flights.xlsx успішно створено!")
+```
+
+# 2. Налаштування імпорту
+
+```{r import_config}
+# БЛОК 2: Параметри
+import_filename <- "input_flights.xlsx"
+import_sheet    <- "DataSheet"
+import_range    <- "A1:Z500" 
+```
+
+# 3. Аналіз та Графік
+
+```{r processing}
+# БЛОК 3: Обробка
+# Читаємо файл
+flight_data <- read_excel(path = import_filename, sheet = import_sheet, range = import_range)
+
+# Рахуємо статистику
+analysis_result <- flight_data %>%
+  filter(!is.na(dep_delay), !is.na(manufacturer)) %>% 
+  group_by(manufacturer) %>%
+  summarise(
+    avg_delay = mean(dep_delay, na.rm = TRUE),
+    count = n()
+  ) %>%
+  filter(count > 5) %>%
+  arrange(desc(avg_delay))
+
+# Малюємо графік
+ggplot(analysis_result, aes(x = reorder(manufacturer, avg_delay), y = avg_delay)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(
+    title = "Середня затримка вильоту за виробником",
+    x = "Виробник",
+    y = "Хвилини"
+  ) +
+  theme_minimal()
+```
+
+# 4. Експорт результатів
+
+```{r export}
+# БЛОК 4: Експорт
+export_filename <- "final_report.xlsx"
+wb_export <- createWorkbook()
+addWorksheet(wb_export, "Results")
+writeData(wb_export, "Results", analysis_result)
+saveWorkbook(wb_export, export_filename, overwrite = TRUE)
+
+print(paste("Готово! Звіт збережено:", export_filename))
+```
